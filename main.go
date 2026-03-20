@@ -1,7 +1,10 @@
 package main
 
-import "github.com/ynlmz/cpat/cmd"
+import (
+	"github.com/ynlmz/cpat/cmd"
+	"github.com/ynlmz/cpat/internal/clipboard"
+)
 
 func main() {
-	cmd.Execute()
+	cmd.Execute(clipboard.New())
 }
