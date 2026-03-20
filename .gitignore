@@ -1,0 +1,11 @@
+cpat
+dist/
+*.test
+*.out
+vendor/
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.swp
+*.swo
