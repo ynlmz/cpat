@@ -8,6 +8,8 @@ import (
 	"strings"
 )
 
+var shellUnsafeChars = " \t\n!\"#$&'()*+,;<=>?[\\]^`{|}~"
+
 // ResolveArgs converts a slice of input args into absolute or relative paths.
 // relativeBase: if non-empty, compute relative paths from this base.
 // Returns paths in same order as args, or error if ANY arg is invalid.
@@ -46,9 +48,34 @@ func ResolveArgs(args []string, relativeBase string) ([]string, error) {
 // Single path with noNewline=false → "path\n"
 // Multiple paths with noNewline=false → "path1\npath2\n"
 func BuildPayload(paths []string, noNewline bool) string {
-	joined := strings.Join(paths, "\n")
+	formatted := make([]string, 0, len(paths))
+	for _, path := range paths {
+		formatted = append(formatted, ShellEscapePath(path))
+	}
+
+	joined := strings.Join(formatted, "\n")
 	if !noNewline {
 		joined += "\n"
 	}
 	return joined
+}
+
+func ShellEscapePath(path string) string {
+	if !strings.ContainsAny(path, shellUnsafeChars) {
+		return path
+	}
+
+	if !strings.Contains(path, "'") {
+		return "'" + path + "'"
+	}
+
+	var builder strings.Builder
+	for _, r := range path {
+		if strings.ContainsRune(shellUnsafeChars, r) {
+			builder.WriteRune('\\')
+		}
+		builder.WriteRune(r)
+	}
+
+	return builder.String()
 }

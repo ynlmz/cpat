@@ -1,11 +1,11 @@
 package pathutil
 
-	import (
-		"os"
-		"path/filepath"
-		"strings"
-		"testing"
-	)
+import (
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+)
 
 func TestResolveArgs(t *testing.T) {
 	tempDir := t.TempDir()
@@ -151,6 +151,24 @@ func TestBuildPayload(t *testing.T) {
 			expected:  "/path/one\n",
 		},
 		{
+			name:      "single unsafe path without apostrophe is single quoted",
+			paths:     []string{"/path/More to Read.pdf"},
+			noNewline: false,
+			expected:  "'/path/More to Read.pdf'\n",
+		},
+		{
+			name:      "single path with apostrophe falls back to backslash escaping",
+			paths:     []string{"/path/it's mine.txt"},
+			noNewline: false,
+			expected:  "/path/it\\'s\\ mine.txt\n",
+		},
+		{
+			name:      "multiple unsafe paths preserve per-path formatting",
+			paths:     []string{"/path/More to Read.pdf", "/path/it's mine.txt"},
+			noNewline: false,
+			expected:  "'/path/More to Read.pdf'\n/path/it\\'s\\ mine.txt\n",
+		},
+		{
 			name:      "single path with noNewline=true has no trailing newline",
 			paths:     []string{"/path/one"},
 			noNewline: true,
@@ -187,6 +205,64 @@ func TestBuildPayload(t *testing.T) {
 			got := BuildPayload(tt.paths, tt.noNewline)
 			if got != tt.expected {
 				t.Errorf("BuildPayload() = %q, expected %q", got, tt.expected)
+			}
+		})
+	}
+}
+
+func TestShellEscapePath(t *testing.T) {
+	tests := []struct {
+		name     string
+		input    string
+		expected string
+	}{
+		{
+			name:     "plain path stays unchanged",
+			input:    "/Users/you/file.txt",
+			expected: "/Users/you/file.txt",
+		},
+		{
+			name:     "space uses single quotes",
+			input:    "/Users/you/My File.txt",
+			expected: "'/Users/you/My File.txt'",
+		},
+		{
+			name:     "parens use single quotes",
+			input:    "/path/report (1).pdf",
+			expected: "'/path/report (1).pdf'",
+		},
+		{
+			name:     "dollar uses single quotes",
+			input:    "/path/$HOME/file",
+			expected: "'/path/$HOME/file'",
+		},
+		{
+			name:     "ampersand uses single quotes",
+			input:    "/path/a&b.txt",
+			expected: "'/path/a&b.txt'",
+		},
+		{
+			name:     "apostrophe falls back to backslash escaping",
+			input:    "/path/it's mine.txt",
+			expected: "/path/it\\'s\\ mine.txt",
+		},
+		{
+			name:     "apostrophe and parens both escape in fallback mode",
+			input:    "/path/John's Notes (Final).pdf",
+			expected: "/path/John\\'s\\ Notes\\ \\(Final\\).pdf",
+		},
+		{
+			name:     "apostrophe and dollar both escape in fallback mode",
+			input:    "/path/it's $file.txt",
+			expected: "/path/it\\'s\\ \\$file.txt",
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got := ShellEscapePath(tt.input)
+			if got != tt.expected {
+				t.Errorf("ShellEscapePath() = %q, expected %q", got, tt.expected)
 			}
 		})
 	}
