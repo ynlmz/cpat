@@ -82,11 +82,11 @@ func TestResolveArgs(t *testing.T) {
 			errContains: "tilde",
 		},
 		{
-			name:        "nonexistent path returns error containing does not exist",
+			name:        "nonexistent path returns wrapped access error",
 			args:        []string{"/nonexistent_path_xyz_12345/file.txt"},
 			relativeBase: "",
 			wantErr:     true,
-			errContains: "does not exist",
+			errContains: "cannot access",
 		},
 		{
 			name:        "relativeBase set returns relative path",
@@ -157,16 +157,28 @@ func TestBuildPayload(t *testing.T) {
 			expected:  "'/path/More to Read.pdf'\n",
 		},
 		{
-			name:      "single path with apostrophe falls back to backslash escaping",
+			name:      "single path with apostrophe uses POSIX single-quote escaping",
 			paths:     []string{"/path/it's mine.txt"},
 			noNewline: false,
-			expected:  "/path/it\\'s\\ mine.txt\n",
+			expected:  "'/path/it'\\''s mine.txt'\n",
 		},
 		{
 			name:      "multiple unsafe paths preserve per-path formatting",
 			paths:     []string{"/path/More to Read.pdf", "/path/it's mine.txt"},
 			noNewline: false,
-			expected:  "'/path/More to Read.pdf'\n/path/it\\'s\\ mine.txt\n",
+			expected:  "'/path/More to Read.pdf'\n'/path/it'\\''s mine.txt'\n",
+		},
+		{
+			name:      "empty path is shell escaped as empty single-quoted string",
+			paths:     []string{""},
+			noNewline: false,
+			expected:  "''\n",
+		},
+		{
+			name:      "newline in path remains inside single quotes",
+			paths:     []string{"/path/line1\nline2.txt"},
+			noNewline: true,
+			expected:  "'/path/line1\nline2.txt'",
 		},
 		{
 			name:      "single path with noNewline=true has no trailing newline",
@@ -242,19 +254,49 @@ func TestShellEscapePath(t *testing.T) {
 			expected: "'/path/a&b.txt'",
 		},
 		{
-			name:     "apostrophe falls back to backslash escaping",
+			name:     "apostrophe uses POSIX single-quote escaping",
 			input:    "/path/it's mine.txt",
-			expected: "/path/it\\'s\\ mine.txt",
+			expected: "'/path/it'\\''s mine.txt'",
 		},
 		{
-			name:     "apostrophe and parens both escape in fallback mode",
+			name:     "apostrophe and parens use POSIX single-quote escaping",
 			input:    "/path/John's Notes (Final).pdf",
-			expected: "/path/John\\'s\\ Notes\\ \\(Final\\).pdf",
+			expected: "'/path/John'\\''s Notes (Final).pdf'",
 		},
 		{
-			name:     "apostrophe and dollar both escape in fallback mode",
+			name:     "apostrophe and dollar use POSIX single-quote escaping",
 			input:    "/path/it's $file.txt",
-			expected: "/path/it\\'s\\ \\$file.txt",
+			expected: "'/path/it'\\''s $file.txt'",
+		},
+		{
+			name:     "empty string becomes quoted empty string",
+			input:    "",
+			expected: "''",
+		},
+		{
+			name:     "embedded newline stays inside quotes",
+			input:    "/path/line1\nline2.txt",
+			expected: "'/path/line1\nline2.txt'",
+		},
+		{
+			name:     "apostrophe and newline both escape safely",
+			input:    "/path/it's\nmine.txt",
+			expected: "'/path/it'\\''s\nmine.txt'",
+		},
+		{
+			name:     "both quote types stay shell safe",
+			input:    "/path/he said \"it's fine\".txt",
+			expected: "'/path/he said \"it'\\''s fine\".txt'",
+		},
+		{
+			name:     "comma is not escaped",
+			input:    "/path/file,name.txt",
+			expected: "/path/file,name.txt",
+		},
+		{
+			name:     "plus is not escaped",
+			input:    "/path/file+name.txt",
+			expected: "/path/file+name.txt",
 		},
 	}
 

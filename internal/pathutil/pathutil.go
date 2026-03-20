@@ -8,7 +8,7 @@ import (
 	"strings"
 )
 
-var shellUnsafeChars = " \t\n!\"#$&'()*+,;<=>?[\\]^`{|}~"
+const shellUnsafeChars = " \t\n\r!\"#$&'()*;<=>?[\\]^`{|}~"
 
 // ResolveArgs converts a slice of input args into absolute or relative paths.
 // relativeBase: if non-empty, compute relative paths from this base.
@@ -28,7 +28,7 @@ func ResolveArgs(args []string, relativeBase string) ([]string, error) {
 			return nil, fmt.Errorf("cannot resolve path %q: %w", arg, err)
 		}
 		if _, err := os.Stat(abs); err != nil {
-			return nil, fmt.Errorf("path does not exist: %s", abs)
+			return nil, fmt.Errorf("cannot access %s: %w", abs, err)
 		}
 		if relativeBase != "" {
 			rel, err := filepath.Rel(relativeBase, abs)
@@ -61,21 +61,13 @@ func BuildPayload(paths []string, noNewline bool) string {
 }
 
 func ShellEscapePath(path string) string {
+	if path == "" {
+		return "''"
+	}
+
 	if !strings.ContainsAny(path, shellUnsafeChars) {
 		return path
 	}
 
-	if !strings.Contains(path, "'") {
-		return "'" + path + "'"
-	}
-
-	var builder strings.Builder
-	for _, r := range path {
-		if strings.ContainsRune(shellUnsafeChars, r) {
-			builder.WriteRune('\\')
-		}
-		builder.WriteRune(r)
-	}
-
-	return builder.String()
+	return "'" + strings.ReplaceAll(path, "'", `'\''`) + "'"
 }
