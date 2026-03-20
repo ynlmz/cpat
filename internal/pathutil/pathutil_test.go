@@ -1,13 +1,18 @@
 package pathutil
 
-import (
-	"path/filepath"
-	"strings"
-	"testing"
-)
+	import (
+		"os"
+		"path/filepath"
+		"strings"
+		"testing"
+	)
 
 func TestResolveArgs(t *testing.T) {
 	tempDir := t.TempDir()
+	existingFile := filepath.Join(tempDir, "test.txt")
+	if err := os.WriteFile(existingFile, []byte("test"), 0644); err != nil {
+		t.Fatal(err)
+	}
 
 	tests := []struct {
 		name        string
@@ -18,17 +23,16 @@ func TestResolveArgs(t *testing.T) {
 		validate    func(t *testing.T, got []string, tempDir string)
 	}{
 		{
-			name:        "single valid absolute arg returns unchanged",
-			args:        []string{"/absolute/path"},
+			name:        "existing file returns absolute path",
+			args:        []string{existingFile},
 			relativeBase: "",
 			wantErr:     false,
 			validate: func(t *testing.T, got []string, tempDir string) {
 				if len(got) != 1 {
 					t.Fatalf("expected 1 result, got %d", len(got))
 				}
-				abs, _ := filepath.Abs("/absolute/path")
-				if got[0] != abs {
-					t.Errorf("expected %s, got %s", abs, got[0])
+				if got[0] != existingFile {
+					t.Errorf("expected %s, got %s", existingFile, got[0])
 				}
 			},
 		},
@@ -49,15 +53,15 @@ func TestResolveArgs(t *testing.T) {
 		},
 		{
 			name:        "multiple valid args returns multiple paths in order",
-			args:        []string{"/path/one", "/path/two"},
+			args:        []string{".", ".."},
 			relativeBase: "",
 			wantErr:     false,
 			validate: func(t *testing.T, got []string, tempDir string) {
 				if len(got) != 2 {
 					t.Fatalf("expected 2 results, got %d", len(got))
 				}
-				one, _ := filepath.Abs("/path/one")
-				two, _ := filepath.Abs("/path/two")
+				one, _ := filepath.Abs(".")
+				two, _ := filepath.Abs("..")
 				if got[0] != one || got[1] != two {
 					t.Errorf("expected [%s, %s], got [%s, %s]", one, two, got[0], got[1])
 				}
@@ -78,30 +82,37 @@ func TestResolveArgs(t *testing.T) {
 			errContains: "tilde",
 		},
 		{
+			name:        "nonexistent path returns error containing does not exist",
+			args:        []string{"/nonexistent_path_xyz_12345/file.txt"},
+			relativeBase: "",
+			wantErr:     true,
+			errContains: "does not exist",
+		},
+		{
 			name:        "relativeBase set returns relative path",
-			args:        []string{tempDir + "/subdir"},
+			args:        []string{existingFile},
 			relativeBase: tempDir,
 			wantErr:     false,
 			validate: func(t *testing.T, got []string, tempDir string) {
 				if len(got) != 1 {
 					t.Fatalf("expected 1 result, got %d", len(got))
 				}
-				if got[0] != "subdir" {
-					t.Errorf("expected 'subdir', got %s", got[0])
+				if got[0] != "test.txt" {
+					t.Errorf("expected 'test.txt', got %s", got[0])
 				}
 			},
 		},
 		{
 			name:        "relativeBase set with multiple args returns multiple relative paths",
-			args:        []string{tempDir + "/dir1", tempDir + "/dir2"},
+			args:        []string{existingFile, tempDir},
 			relativeBase: tempDir,
 			wantErr:     false,
 			validate: func(t *testing.T, got []string, tempDir string) {
 				if len(got) != 2 {
 					t.Fatalf("expected 2 results, got %d", len(got))
 				}
-				if got[0] != "dir1" || got[1] != "dir2" {
-					t.Errorf("expected [dir1, dir2], got [%s, %s]", got[0], got[1])
+				if got[0] != "test.txt" || got[1] != "." {
+					t.Errorf("expected [test.txt, .], got [%s, %s]", got[0], got[1])
 				}
 			},
 		},

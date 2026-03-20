@@ -3,6 +3,7 @@ package pathutil
 import (
 	"errors"
 	"fmt"
+	"os"
 	"path/filepath"
 	"strings"
 )
@@ -23,6 +24,9 @@ func ResolveArgs(args []string, relativeBase string) ([]string, error) {
 		abs, err := filepath.Abs(arg)
 		if err != nil {
 			return nil, fmt.Errorf("cannot resolve path %q: %w", arg, err)
+		}
+		if _, err := os.Stat(abs); err != nil {
+			return nil, fmt.Errorf("path does not exist: %s", abs)
 		}
 		if relativeBase != "" {
 			rel, err := filepath.Rel(relativeBase, abs)
