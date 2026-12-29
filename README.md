@@ -36,10 +36,11 @@ For another location, pass `CPAT_INSTALL_DIR=/absolute/path` to `sh`. To uninsta
 
 ### Homebrew
 
-This repository doubles as a Homebrew tap. The first command registers its URL. The formula installs the release binary and shell completions.
+This repository doubles as a Homebrew tap. The [formula](Formula/cpat.rb) installs the release binary and shell completions. Review it before granting trust. Older Homebrew versions without the `trust` command can skip that line.
 
 ```sh
 brew tap ynlmz/cpat https://github.com/ynlmz/cpat
+brew trust --formula ynlmz/cpat/cpat
 brew install ynlmz/cpat/cpat
 ```
 
