@@ -1,25 +1,17 @@
 version: 2
-
-before:
-  hooks:
-    - go mod tidy
-    - go test ./...
+project_name: cpat
 
 builds:
-  - env:
-      - CGO_ENABLED=0
-    goos:
-      - linux
-      - darwin
-    goarch:
-      - amd64
-      - arm64
-    binary: cpat
+  - binary: cpat
+    env: [CGO_ENABLED=0]
+    goos: [linux, darwin]
+    goarch: [amd64, arm64]
+    flags: [-trimpath]
     ldflags:
-      - -s -w -X github.com/ynlmz/cpat/cmd.Version={{.Version}}
+      - -s -w -X github.com/ynlmz/cpat/cmd.Version={{ .Version }}
 
 archives:
-  - format: tar.gz
+  - formats: [tar.gz]
     name_template: "{{ .ProjectName }}_{{ .Version }}_{{ .Os }}_{{ .Arch }}"
     files:
       - completions/*
@@ -27,18 +19,19 @@ archives:
       - README.md
 
 checksum:
-  name_template: "checksums.txt"
+  name_template: checksums.txt
+snapshot:
+  version_template: 0.0.0
 
 changelog:
   sort: asc
   filters:
     exclude:
-      - "^docs:"
-      - "^test:"
-      - "^chore:"
+      - '^docs:'
+      - '^test:'
+      - '^chore:'
       - Merge pull request
       - Merge branch
-
 release:
   github:
     owner: ynlmz

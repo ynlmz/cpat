@@ -1,28 +1,76 @@
 name: CI
-
 on:
   push:
-    branches: [main]
+    branches: ['**']
   pull_request:
-    branches: [main]
+  workflow_call:
+  workflow_dispatch:
+
+permissions:
+  contents: read
 
 jobs:
   test:
+    name: Test (${{ matrix.os }}, Go ${{ matrix.go }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 12
     strategy:
+      fail-fast: false
       matrix:
         os: [ubuntu-latest, macos-latest]
-    runs-on: ${{ matrix.os }}
+        go: [stable]
+        include:
+          - os: ubuntu-latest
+            go: '1.25.x'
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          go-version-file: go.mod
-          cache: true
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: ${{ matrix.go }}
+      - run: go mod verify
+      - run: go mod tidy -diff
       - run: go vet ./...
-      - run: go test ./...
-      - name: Cross-compile linux
-        if: runner.os == 'macOS'
-        run: GOOS=linux GOARCH=amd64 go build -o /dev/null ./...
-      - name: Cross-compile darwin
-        if: runner.os == 'Linux'
-        run: GOOS=darwin GOARCH=arm64 go build -o /dev/null ./...
+      - run: go test -race -cover -count=1 ./...
+      - name: Check formatting and completions
+        run: |
+          files=$(gofmt -l cmd internal main.go)
+          if [ -n "$files" ]; then echo "$files"; exit 1; fi
+          go build -o "$RUNNER_TEMP/cpat" .
+          for shell in bash zsh fish; do
+            "$RUNNER_TEMP/cpat" completion "$shell" | diff -u "completions/cpat.$shell" -
+          done
+
+  packages:
+    name: Verify release packages
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: stable
+      - run: shellcheck install.sh scripts/*.sh
+      - uses: goreleaser/goreleaser-action@a4f02ab5355a589de60d917a659ce617ed19b3de # v7.3.0
+        with:
+          version: v2.20.7
+          args: check
+      - run: goreleaser release --snapshot --clean
+      - run: sh scripts/test-install.sh
+
+  vulnerability:
+    name: Go vulnerability check
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: stable
+      - run: go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 ./...
