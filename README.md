@@ -34,6 +34,17 @@ export PATH="$HOME/.local/bin:$PATH"
 
 For another location, pass `CPAT_INSTALL_DIR=/absolute/path` to `sh`. To uninstall the default installation, remove `~/.local/bin/cpat`.
 
+### Homebrew
+
+This repository doubles as a Homebrew tap. The first command registers its URL. The formula installs the release binary and shell completions.
+
+```sh
+brew tap ynlmz/cpat https://github.com/ynlmz/cpat
+brew install ynlmz/cpat/cpat
+```
+
+Later, run `brew upgrade ynlmz/cpat/cpat` to update.
+
 ### Install with Go
 
 With Go 1.25 or newer and your Go binary directory on `PATH`, run

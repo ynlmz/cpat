@@ -36,4 +36,5 @@ Keep pull requests focused and include a regression test for behavior changes. F
 1. Update the changelog and confirm CI passed on the intended main commit.
 2. Push an annotated stable tag in the form `vMAJOR.MINOR.PATCH`. The release workflow repeats CI before publishing the four archives and `checksums.txt`.
 3. Test the public installer in a temporary directory. Verify the version and run `cpat --stdout README.md`.
-4. Check the release notes and the download links. Publish corrections under a new version instead of replacing existing archives.
+4. Update the version and four SHA-256 values in `Formula/cpat.rb` from the published checksums. Test the tap with `brew fetch ynlmz/cpat/cpat`.
+5. Check the release notes and the download links. Publish corrections under a new version instead of replacing existing archives.
