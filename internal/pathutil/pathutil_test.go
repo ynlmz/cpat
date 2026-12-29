@@ -15,18 +15,18 @@ func TestResolveArgs(t *testing.T) {
 	}
 
 	tests := []struct {
-		name        string
-		args        []string
+		name         string
+		args         []string
 		relativeBase string
-		wantErr     bool
-		errContains string
-		validate    func(t *testing.T, got []string, tempDir string)
+		wantErr      bool
+		errContains  string
+		validate     func(t *testing.T, got []string, tempDir string)
 	}{
 		{
-			name:        "existing file returns absolute path",
-			args:        []string{existingFile},
+			name:         "existing file returns absolute path",
+			args:         []string{existingFile},
 			relativeBase: "",
-			wantErr:     false,
+			wantErr:      false,
 			validate: func(t *testing.T, got []string, tempDir string) {
 				if len(got) != 1 {
 					t.Fatalf("expected 1 result, got %d", len(got))
@@ -37,10 +37,10 @@ func TestResolveArgs(t *testing.T) {
 			},
 		},
 		{
-			name:        "single valid relative arg returns cwd-based absolute",
-			args:        []string{"."},
+			name:         "single valid relative arg returns cwd-based absolute",
+			args:         []string{"."},
 			relativeBase: "",
-			wantErr:     false,
+			wantErr:      false,
 			validate: func(t *testing.T, got []string, tempDir string) {
 				if len(got) != 1 {
 					t.Fatalf("expected 1 result, got %d", len(got))
@@ -52,10 +52,10 @@ func TestResolveArgs(t *testing.T) {
 			},
 		},
 		{
-			name:        "multiple valid args returns multiple paths in order",
-			args:        []string{".", ".."},
+			name:         "multiple valid args returns multiple paths in order",
+			args:         []string{".", ".."},
 			relativeBase: "",
-			wantErr:     false,
+			wantErr:      false,
 			validate: func(t *testing.T, got []string, tempDir string) {
 				if len(got) != 2 {
 					t.Fatalf("expected 2 results, got %d", len(got))
@@ -68,31 +68,31 @@ func TestResolveArgs(t *testing.T) {
 			},
 		},
 		{
-			name:        "empty string arg returns error containing empty",
-			args:        []string{""},
+			name:         "empty string arg returns error containing empty",
+			args:         []string{""},
 			relativeBase: "",
-			wantErr:     true,
-			errContains: "empty",
+			wantErr:      true,
+			errContains:  "empty",
 		},
 		{
-			name:        "tilde arg returns error containing tilde",
-			args:        []string{"~/something"},
+			name:         "tilde arg returns error containing tilde",
+			args:         []string{"~/something"},
 			relativeBase: "",
-			wantErr:     true,
-			errContains: "tilde",
+			wantErr:      true,
+			errContains:  "tilde",
 		},
 		{
-			name:        "nonexistent path returns wrapped access error",
-			args:        []string{"/nonexistent_path_xyz_12345/file.txt"},
+			name:         "nonexistent path returns wrapped access error",
+			args:         []string{"/nonexistent_path_xyz_12345/file.txt"},
 			relativeBase: "",
-			wantErr:     true,
-			errContains: "cannot access",
+			wantErr:      true,
+			errContains:  "cannot access",
 		},
 		{
-			name:        "relativeBase set returns relative path",
-			args:        []string{existingFile},
+			name:         "relativeBase set returns relative path",
+			args:         []string{existingFile},
 			relativeBase: tempDir,
-			wantErr:     false,
+			wantErr:      false,
 			validate: func(t *testing.T, got []string, tempDir string) {
 				if len(got) != 1 {
 					t.Fatalf("expected 1 result, got %d", len(got))
@@ -103,10 +103,10 @@ func TestResolveArgs(t *testing.T) {
 			},
 		},
 		{
-			name:        "relativeBase set with multiple args returns multiple relative paths",
-			args:        []string{existingFile, tempDir},
+			name:         "relativeBase set with multiple args returns multiple relative paths",
+			args:         []string{existingFile, tempDir},
 			relativeBase: tempDir,
-			wantErr:     false,
+			wantErr:      false,
 			validate: func(t *testing.T, got []string, tempDir string) {
 				if len(got) != 2 {
 					t.Fatalf("expected 2 results, got %d", len(got))
@@ -139,10 +139,10 @@ func TestResolveArgs(t *testing.T) {
 
 func TestBuildPayload(t *testing.T) {
 	tests := []struct {
-		name       string
-		paths      []string
-		noNewline  bool
-		expected   string
+		name      string
+		paths     []string
+		noNewline bool
+		expected  string
 	}{
 		{
 			name:      "single path with noNewline=false ends with newline",

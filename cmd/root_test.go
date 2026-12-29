@@ -153,3 +153,56 @@ func TestRootCommand(t *testing.T) {
 		})
 	}
 }
+
+func TestOutputModes(t *testing.T) {
+	dir := t.TempDir()
+	t.Chdir(dir)
+	const file = "a b's"
+	if err := os.WriteFile(file, nil, 0600); err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{"-draft", "completion", "~backup"} {
+		if err := os.WriteFile(name, nil, 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, tc := range []struct {
+		args       []string
+		want, clip string
+		fail       bool
+	}{
+		{[]string{"-r", "--raw", file}, file + "\n", file + "\n", false},
+		{[]string{"--stdout", "-r", "--raw", "--no-newline", file}, file, "", false},
+		{[]string{"--stdout", "-q", file}, "", "", true},
+		{[]string{"-r", "--", "-draft"}, "-draft\n", "-draft\n", false},
+		{[]string{"-r", "./completion"}, "completion\n", "completion\n", false},
+		{[]string{"-r", "--raw", "~backup"}, "~backup\n", "~backup\n", false},
+		{[]string{file, "missing"}, "", "", true},
+		{[]string{"completion", "invalid"}, "", "", true},
+	} {
+		fake := &clipboard.Fake{}
+		out, err := runCmd(t, fake, tc.args)
+		if (err != nil) != tc.fail || out != tc.want || fake.Written != tc.clip {
+			t.Errorf("%v: stdout %q, clipboard %q, error %v", tc.args, out, fake.Written, err)
+		}
+	}
+}
+
+func TestClipboardError(t *testing.T) {
+	fake := &clipboard.Fake{Err: os.ErrPermission}
+	if out, err := runCmd(t, fake, []string{"."}); err == nil || out != "" {
+		t.Fatalf("out=%q err=%v", out, err)
+	}
+	if out, err := runCmd(t, fake, []string{"--stdout", "-r", "."}); err != nil || out != ".\n" {
+		t.Fatalf("out=%q err=%v", out, err)
+	}
+}
+
+func TestCompletion(t *testing.T) {
+	for _, shell := range []string{"bash", "zsh", "fish"} {
+		out, err := runCmd(t, &clipboard.Fake{}, []string{"completion", shell})
+		if err != nil || !strings.Contains(out, "cpat") {
+			t.Errorf("%s completion: %v", shell, err)
+		}
+	}
+}
