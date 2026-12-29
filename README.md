@@ -1,125 +1,99 @@
 # cpat
 
-> Copy file paths to your clipboard from the terminal.
+[![CI](https://github.com/ynlmz/cpat/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/ynlmz/cpat/actions/workflows/ci.yml)
+[![Latest release](https://img.shields.io/github/v/release/ynlmz/cpat)](https://github.com/ynlmz/cpat/releases/latest)
+[![License](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-[![Go](https://img.shields.io/github/go-mod/go-version/ynlmz/cpat)](go.mod)
-[![Release](https://img.shields.io/github/v/release/ynlmz/cpat)](https://github.com/ynlmz/cpat/releases)
-[![License](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
-[![CI](https://img.shields.io/github/actions/workflow/status/ynlmz/cpat/ci.yml?label=CI)](https://github.com/ynlmz/cpat/actions)
+Copy file and directory paths from your terminal. `cpat` checks that every path exists before changing the clipboard. It copies paths, never file contents.
 
-<!-- TODO: add demo GIF — record with: brew install vhs -->
-
-## Why?
-
-Ever tried to paste a file path into a message, config, or script but had to
-navigate Finder or type the path out by hand? `cpat` solves that in one keystroke.
-
-```shell
-ls ~
-# Desktop/  Documents/  Downloads/  Movies/  Music/  Pictures/  Projects/
-cpat Dow<TAB>   # tab-completes to: cpat Downloads/
-# ✓ Copied: /Users/you/Downloads
+```console
+$ cpat -r "Project Notes.md" src
+'Project Notes.md'
+src
+$ cpat -r --raw "Project Notes.md"
+Project Notes.md
 ```
+
+By default, the clipboard and standard output receive the same text. Use `--raw` for an editor or file picker, `--quiet` to copy silently, or `--stdout` on a remote machine.
 
 ## Install
 
-### Homebrew (macOS + Linux) — recommended
+Prebuilt binaries support macOS and Linux on Apple Silicon, ARM64 and x86-64.
 
-```bash
-brew tap ynlmz/cpat
-brew install cpat
+```sh
+curl -fsSL https://raw.githubusercontent.com/ynlmz/cpat/main/install.sh | sh
 ```
 
-> Completions are installed automatically with Homebrew.
+The [installer](install.sh) downloads the matching [release](https://github.com/ynlmz/cpat/releases/latest), verifies the archive against the published SHA-256 checksum and checks the binary version before replacing `cpat`. Run the same command to update. It needs `curl`, `tar`, and either `shasum` or `sha256sum`. It never requests root privileges or edits shell profiles.
 
-### go install
+The default location is `~/.local/bin/cpat`. If your shell cannot find it, add the following line to `~/.zshrc` or `~/.bashrc` and start a new shell.
 
-```bash
+```sh
+export PATH="$HOME/.local/bin:$PATH"
+```
+
+For another location, pass `CPAT_INSTALL_DIR=/absolute/path` to `sh`. To uninstall the default installation, remove `~/.local/bin/cpat`.
+
+### Install with Go
+
+With Go 1.25 or newer and your Go binary directory on `PATH`, run
+
+```sh
 go install github.com/ynlmz/cpat@latest
 ```
 
-### curl (one-liner)
+### Clipboard support
 
-```bash
-curl -fsSL https://raw.githubusercontent.com/ynlmz/cpat/main/install.sh | bash
+| Environment | Clipboard provider |
+| --- | --- |
+| macOS | Built-in `pbcopy` |
+| Linux with Wayland | `wl-copy` from `wl-clipboard` |
+| Linux with X11 | `xclip` or `xsel` |
+| SSH, containers or CI | `--stdout` works without a clipboard |
+
+To copy a remote path to your Mac's clipboard, run this from your Mac, replacing the host and path as needed. The conditional protects your clipboard if the remote command fails.
+
+```sh
+path=$(ssh my-host 'cpat --stdout --raw /etc/hosts') && printf '%s' "$path" | pbcopy
 ```
 
 ## Usage
 
-```bash
-# Copy absolute path of a file
-cpat notes.txt
-# ✓ Copied: /Users/you/Documents/notes.txt
-
-# Copy multiple paths (newline-separated)
-cpat notes.txt report.pdf
-# ✓ Copied: /Users/you/Documents/notes.txt
-# ✓ Copied: /Users/you/Documents/report.pdf
-
-# Copy relative path from current directory
-cpat --relative notes.txt
-# ✓ Copied: notes.txt
-
-# Copy to clipboard only (no terminal output)
-cpat --quiet notes.txt
-
-# Copy without trailing newline
-cpat --no-newline notes.txt
+```sh
+cpat README.md                     # Absolute path
+cpat -r README.md cmd              # One relative path per line
+cpat --quiet --raw --no-newline .  # Copy the literal current directory
+cpat --stdout --raw README.md      # Print without a clipboard
+cpat -- -draft.txt                 # Path beginning with a dash
+cpat ./completion                  # File named like a subcommand
 ```
 
-### Flags
+| Option | Effect |
+| --- | --- |
+| `-r`, `--relative` | Make paths relative to the current working directory. |
+| `-q`, `--quiet` | Copy without printing. Incompatible with `--stdout`. |
+| `--stdout` | Print without invoking a clipboard program. |
+| `--raw` | Preserve literal paths instead of quoting special characters. |
+| `--no-newline` | Omit the final newline. |
+| `-v`, `--version` | Print the installed version. |
+| `-h`, `--help` | Show usage and examples. |
 
-| Flag | Short | Description |
-|------|-------|-------------|
-| `--relative` | `-r` | Copy path relative to current directory |
-| `--quiet` | `-q` | Copy to clipboard only, suppress terminal output |
-| `--no-newline` | | Do not append trailing newline |
-| `--version` | `-v` | Print version |
-| `--help` | `-h` | Show help |
+Paths are absolute by default. Shells expand an unquoted `~` before invoking the program. Symlink names are preserved. A missing file or broken link fails the entire request.
 
-## Shell Completion
+The default format quotes each path for a POSIX shell and appends a newline. Multiple paths are separate lines, not a single argument list. For a single argument at an interactive prompt, use `--no-newline`. Review pasted text before executing it. Literal paths can contain newlines.
 
-Tab completion works out of the box after setup.
+## Shell completion
 
-### zsh
+Choose the command for your shell. For Zsh, run it after `compinit`. Bash needs bash-completion.
 
-```bash
-cpat completion zsh > "${fpath[1]}/_cpat"
-# Restart your shell, or:
-source ~/.zshrc
+```sh
+source <(cpat completion zsh)    # Zsh
+source <(cpat completion bash)   # Bash
+cpat completion fish | source    # Fish
 ```
 
-> With Homebrew: completions are installed automatically.
+To load completions in each session, add the matching line to your shell configuration.
 
-### bash
+## Project
 
-```bash
-cpat completion bash > /etc/bash_completion.d/cpat
-```
-
-### fish
-
-```bash
-cpat completion fish > ~/.config/fish/completions/cpat.fish
-```
-
-## Linux Requirements
-
-`cpat` needs a clipboard tool installed:
-
-| Display Server | Install |
-|---------------|---------|
-| X11 | `sudo apt install xclip` |
-| Wayland | `sudo apt install wl-clipboard` |
-
-`cpat` auto-detects the available tool (wl-copy → xclip → xsel).
-
-## Notes
-
-- `~` expansion is **not** supported — use full paths (e.g. `/Users/you/file`)
-- If multiple files are given and any one doesn't exist, **nothing** is copied
-- Symlinks are **not** resolved — the path you pass is the path you get
-
-## License
-
-MIT © ynlmz
+See [contributing](CONTRIBUTING.md) for development and release checks, [changes](CHANGELOG.md) for release notes and [security](SECURITY.md) for private reporting. Licensed under [MIT](LICENSE).
